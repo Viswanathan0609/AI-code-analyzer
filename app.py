@@ -146,7 +146,7 @@ code = st.text_area(
     key="code_input",
     height=300,
     on_change=update_correction,
-    value="for i in range(5)\nprint(i)"
+    value="print hello world\nfor i in range(5)\nprint(i)"
 )
 
 col1, col2 = st.columns(2)
