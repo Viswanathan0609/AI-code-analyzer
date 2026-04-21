@@ -4,17 +4,13 @@ import contextlib
 import io
 import ast
 import difflib
+import re
 
 st.set_page_config(page_title="Next-Gen AI Code Assistant", layout="wide")
 
-# ---------- Unique Proposed Features ----------
-# 1. Predict error BEFORE execution using AST
-# 2. Auto-fix suggestions using similarity matching
-# 3. Code quality scoring
-# 4. Smart debugging hints
+# ---------- FUNCTIONS ----------
 
-# ---------- Functions ----------
-
+# 1. Pre Error Detection
 def pre_error_detection(code):
     try:
         ast.parse(code)
@@ -23,6 +19,41 @@ def pre_error_detection(code):
         return f"⚠️ Possible Syntax Issue: {e}"
 
 
+# 2. Auto Code Correction
+def auto_correct_code(code):
+    corrected = code
+
+    # Fix: print hello world → print("hello world")
+    pattern = r'print\s+([a-zA-Z0-9_ ]+)'
+    matches = re.findall(pattern, code)
+
+    for match in matches:
+        corrected = corrected.replace(f"print {match}", f'print("{match}")')
+
+    # Fix missing colon
+    corrected = re.sub(r'(for .* in .*|if .*|while .*)\n', r'\1:\n', corrected)
+
+    # Fix indentation
+    lines = corrected.split("\n")
+    fixed_lines = []
+    indent_next = False
+
+    for line in lines:
+        if indent_next and line.strip():
+            fixed_lines.append("    " + line)
+            indent_next = False
+        else:
+            fixed_lines.append(line)
+
+        if line.strip().endswith(":"):
+            indent_next = True
+
+    corrected = "\n".join(fixed_lines)
+
+    return corrected
+
+
+# 3. Smart Error Fix Suggestions
 def smart_error_fix(error_text, code):
     fixes = []
 
@@ -44,6 +75,7 @@ def smart_error_fix(error_text, code):
     return "\n".join(fixes)
 
 
+# 4. Code Quality Score
 def code_quality_score(code):
     score = 100
     if len(code) < 20:
@@ -55,6 +87,7 @@ def code_quality_score(code):
     return max(score, 0)
 
 
+# 5. Run Code
 def run_code(code):
     buffer = io.StringIO()
     error = None
@@ -66,15 +99,62 @@ def run_code(code):
     return buffer.getvalue(), error
 
 
-# ---------- UI ----------
-st.title("🚀 Next-Gen AI Code Assistant (Proposed System)")
-st.write("This system predicts errors BEFORE execution and suggests smart fixes.")
+# 6. AI Code Explanation
+def explain_code(code):
+    explanation = []
+    lines = code.split("\n")
 
-code = st.text_area("Enter Python Code", height=300, value="for i in range(5)\n    print(i)")
+    for line in lines:
+        line = line.strip()
+
+        if line.startswith("print"):
+            explanation.append("Prints output to the console.")
+
+        elif line.startswith("for"):
+            explanation.append("Loop that repeats a block of code.")
+
+        elif line.startswith("if"):
+            explanation.append("Conditional statement (decision making).")
+
+        elif line.startswith("def"):
+            explanation.append("Defines a function.")
+
+        elif "=" in line:
+            explanation.append("Assigns value to a variable.")
+
+    if not explanation:
+        return "Basic script. No major constructs detected."
+
+    return "\n".join(set(explanation))
+
+
+# 7. Real-time Correction Trigger
+def update_correction():
+    st.session_state.corrected = auto_correct_code(st.session_state.code_input)
+
+
+# ---------- SESSION STATE ----------
+if "corrected" not in st.session_state:
+    st.session_state.corrected = ""
+
+
+# ---------- UI ----------
+st.title("🚀 Next-Gen AI Code Assistant")
+
+code = st.text_area(
+    "Enter Python Code",
+    key="code_input",
+    height=300,
+    on_change=update_correction,
+    value="print hello world\nfor i in range(5)\nprint(i)"
+)
 
 col1, col2 = st.columns(2)
 
+# ---------- LEFT SIDE ----------
 with col1:
+    st.subheader("🧾 Your Code")
+
     if st.button("🔍 Pre-Check Errors"):
         st.info(pre_error_detection(code))
 
@@ -92,19 +172,17 @@ with col1:
             st.subheader("🤖 Smart Fix Suggestions")
             st.warning(smart_error_fix(error, code))
 
+
+# ---------- RIGHT SIDE ----------
 with col2:
-    if st.button("📊 Code Quality Score"):
-        score = code_quality_score(code)
-        st.metric("Quality Score", f"{score}/100")
+    st.subheader("✨ Live Auto-Corrected Code")
+    st.code(st.session_state.corrected, language="python")
 
-st.divider()
-st.subheader("💡 Why This is Unique?")
-st.write("""
-- Predicts errors BEFORE execution (rare in basic projects)
-- Suggests fixes using similarity logic
-- Gives code quality score
-- Combines static + runtime analysis
-""")
+    st.subheader("🧠 AI Explanation")
+    if st.button("Explain Code"):
+        explanation = explain_code(code)
+        st.info(explanation)
 
-st.subheader("🚀 Run App")
-st.code("streamlit run app.py")
+    st.subheader("📊 Code Quality Score")
+    score = code_quality_score(st.session_state.corrected)
+    st.metric("Quality Score", f"{score}/100")
